@@ -1,0 +1,3 @@
+".\Objects\Homework4.obj" 
+TO ".\Objects\homework4" 
+PRINT(".\Listings\homework4.m51") RAMSIZE(256) 

@@ -1,0 +1,330 @@
+BL51 BANKED LINKER/LOCATER V6.22.2.0                                                    10/24/2023  21:38:33  PAGE 1
+
+
+BL51 BANKED LINKER/LOCATER V6.22.2.0, INVOKED BY:
+E:\APP\C51\BIN\BL51.EXE .\Objects\Homework3.obj TO .\Objects\homework3 PRINT (.\Listings\homework3.m51) RAMSIZE (256)
+
+
+MEMORY MODEL: SMALL
+
+
+INPUT MODULES INCLUDED:
+  .\Objects\Homework3.obj (HOMEWORK3)
+  E:\APP\C51\LIB\C51S.LIB (?C_STARTUP)
+  E:\APP\C51\LIB\C51S.LIB (?C?UIDIV)
+  E:\APP\C51\LIB\C51S.LIB (?C_INIT)
+
+
+LINK MAP OF MODULE:  .\Objects\homework3 (HOMEWORK3)
+
+
+            TYPE    BASE      LENGTH    RELOCATION   SEGMENT NAME
+            -----------------------------------------------------
+
+            * * * * * * *   D A T A   M E M O R Y   * * * * * * *
+            REG     0000H     0008H     ABSOLUTE     "REG BANK 0"
+            DATA    0008H     0010H     UNIT         ?DT?HOMEWORK3
+                    0018H     0008H                  *** GAP ***
+            BIT     0020H.0   0000H.1   UNIT         ?BI?HOMEWORK3
+                    0020H.1   0000H.7                *** GAP ***
+            IDATA   0021H     0001H     UNIT         ?STACK
+
+            * * * * * * *   C O D E   M E M O R Y   * * * * * * *
+            CODE    0000H     0003H     ABSOLUTE     
+                    0003H     0008H                  *** GAP ***
+            CODE    000BH     0003H     ABSOLUTE     
+                    000EH     000DH                  *** GAP ***
+            CODE    001BH     0003H     ABSOLUTE     
+            CODE    001EH     0131H     UNIT         ?PR?T1INTSVC?HOMEWORK3
+            CODE    014FH     008CH     UNIT         ?C_C51STARTUP
+            CODE    01DBH     007EH     UNIT         ?PR?MAIN?HOMEWORK3
+            CODE    0259H     0055H     UNIT         ?C?LIB_CODE
+            CODE    02AEH     0041H     UNIT         ?PR?T0INTSVC?HOMEWORK3
+            CODE    02EFH     001EH     UNIT         ?PR?_DELAYMS?HOMEWORK3
+            CODE    030DH     001BH     UNIT         ?PR?SYSINIT?HOMEWORK3
+            CODE    0328H     0019H     UNIT         ?PR?KEYSCAN?HOMEWORK3
+            CODE    0341H     0018H     UNIT         ?CO?HOMEWORK3
+            CODE    0359H     0016H     UNIT         ?PR?DISPCLEAR?HOMEWORK3
+            CODE    036FH     0015H     UNIT         ?C_INITSEG
+
+
+
+OVERLAY MAP OF MODULE:   .\Objects\homework3 (HOMEWORK3)
+
+
+SEGMENT
+  +--> CALLED SEGMENT
+---------------------
+?PR?T1INTSVC?HOMEWORK3
+  +--> ?CO?HOMEWORK3
+
+*** NEW ROOT ***************************************************
+BL51 BANKED LINKER/LOCATER V6.22.2.0                                                  10/24/2023  21:38:33  PAGE 2
+
+
+
+?C_C51STARTUP
+  +--> ?PR?MAIN?HOMEWORK3
+  +--> ?C_INITSEG
+
+?PR?MAIN?HOMEWORK3
+  +--> ?PR?SYSINIT?HOMEWORK3
+  +--> ?CO?HOMEWORK3
+  +--> ?PR?_DELAYMS?HOMEWORK3
+  +--> ?PR?DISPCLEAR?HOMEWORK3
+  +--> ?PR?KEYSCAN?HOMEWORK3
+
+?PR?SYSINIT?HOMEWORK3
+  +--> ?PR?DISPCLEAR?HOMEWORK3
+
+?PR?KEYSCAN?HOMEWORK3
+  +--> ?PR?_DELAYMS?HOMEWORK3
+
+
+
+SYMBOL TABLE OF MODULE:  .\Objects\homework3 (HOMEWORK3)
+
+  VALUE           TYPE          NAME
+  ----------------------------------
+
+  -------         MODULE        HOMEWORK3
+  C:0000H         SYMBOL        _ICE_DUMMY_
+  D:0080H         PUBLIC        P0
+  D:0090H         PUBLIC        P1
+  D:00A0H         PUBLIC        P2
+  D:00B0H         PUBLIC        P3
+  B:00A8H.7       PUBLIC        EA
+  B:0090H.0       PUBLIC        LED1
+  D:00A8H         PUBLIC        IE
+  B:00A0H.7       PUBLIC        CS
+  C:0341H         PUBLIC        Tab
+  D:00B8H         PUBLIC        IP
+  B:00B0H.4       PUBLIC        KEY1
+  B:00B0H.5       PUBLIC        KEY2
+  B:00B0H.6       PUBLIC        KEY3
+  B:00A0H.6       PUBLIC        SS
+  C:01DBH         PUBLIC        main
+  D:000DH         PUBLIC        DispBuf
+  C:032FH         PUBLIC        KeyScan
+  B:0020H.0       PUBLIC        timer_start_flag
+  D:0098H         PUBLIC        SCON
+  D:0089H         PUBLIC        TMOD
+  D:0088H         PUBLIC        TCON
+  D:0015H         PUBLIC        sec
+  D:0017H         PUBLIC        cnt
+  B:00A8H.1       PUBLIC        ET0
+  B:00A8H.3       PUBLIC        ET1
+  D:008CH         PUBLIC        TH0
+  D:008DH         PUBLIC        TH1
+  D:008AH         PUBLIC        TL0
+  D:008BH         PUBLIC        TL1
+  C:02EFH         PUBLIC        _Delayms
+BL51 BANKED LINKER/LOCATER V6.22.2.0                                                  10/24/2023  21:38:33  PAGE 3
+
+
+  B:0088H.4       PUBLIC        TR0
+  C:030DH         PUBLIC        SysInit
+  B:0088H.6       PUBLIC        TR1
+  C:02AEH         PUBLIC        T0INTSVC
+  C:001EH         PUBLIC        T1INTSVC
+  B:00A0H.3       PUBLIC        BUZZER
+  D:00C8H         PUBLIC        T2CON
+  D:00D0H         PUBLIC        PSW
+  C:0359H         PUBLIC        DispClear
+  -------         PROC          T0INTSVC
+  -------         DO            
+  D:0008H         SYMBOL        counter_1ms
+  -------         ENDDO         
+  C:02AEH         LINE#         35
+  C:02B2H         LINE#         39
+  C:02B4H         LINE#         40
+  C:02B7H         LINE#         41
+  C:02BAH         LINE#         42
+  C:02BCH         LINE#         45
+  C:02BFH         LINE#         46
+  C:02BFH         LINE#         47
+  C:02C7H         LINE#         48
+  C:02CFH         LINE#         49
+  C:02CFH         LINE#         50
+  C:02D5H         LINE#         51
+  C:02D5H         LINE#         52
+  C:02E0H         LINE#         53
+  C:02E0H         LINE#         54
+  C:02E2H         LINE#         55
+  C:02E4H         LINE#         56
+  C:02E6H         LINE#         58
+  C:02E6H         LINE#         59
+  C:02E8H         LINE#         60
+  C:02EAH         LINE#         61
+  C:02EAH         LINE#         62
+  C:02EAH         LINE#         63
+  -------         ENDPROC       T0INTSVC
+  -------         PROC          T1INTSVC
+  -------         DO            
+  C:0351H         SYMBOL        com
+  D:000AH         SYMBOL        n
+  D:000BH         SYMBOL        counter_1ms
+  -------         ENDDO         
+  C:001EH         LINE#         64
+  C:0035H         LINE#         70
+  C:0037H         LINE#         71
+  C:003AH         LINE#         72
+  C:003DH         LINE#         73
+  C:003FH         LINE#         74
+  C:0042H         LINE#         75
+  C:0044H         LINE#         76
+  C:0046H         LINE#         77
+  C:004EH         LINE#         78
+  C:0050H         LINE#         79
+  C:0052H         LINE#         80
+  C:005BH         LINE#         81
+  C:005DH         LINE#         82
+BL51 BANKED LINKER/LOCATER V6.22.2.0                                                  10/24/2023  21:38:33  PAGE 4
+
+
+  C:005FH         LINE#         83
+  C:0061H         LINE#         84
+  C:0064H         LINE#         87
+  C:006AH         LINE#         88
+  C:006AH         LINE#         89
+  C:0072H         LINE#         90
+  C:007BH         LINE#         91
+  C:007BH         LINE#         92
+  C:007FH         LINE#         93
+  C:0087H         LINE#         95
+  C:009FH         LINE#         96
+  C:00BFH         LINE#         97
+  C:00E1H         LINE#         98
+  C:00FAH         LINE#         99
+  C:0106H         LINE#         100
+  C:0111H         LINE#         101
+  C:0122H         LINE#         102
+  C:0122H         LINE#         103
+  C:0124H         LINE#         104
+  C:0126H         LINE#         105
+  C:0126H         LINE#         106
+  C:0130H         LINE#         107
+  C:0130H         LINE#         108
+  C:0136H         LINE#         109
+  C:0138H         LINE#         110
+  C:013AH         LINE#         111
+  C:013AH         LINE#         112
+  C:013AH         LINE#         113
+  C:013AH         LINE#         116
+  -------         ENDPROC       T1INTSVC
+  -------         PROC          DISPCLEAR
+  -------         DO            
+  D:0007H         SYMBOL        i
+  -------         ENDDO         
+  C:0359H         LINE#         123
+  C:0359H         LINE#         124
+  C:0359H         LINE#         126
+  C:0365H         LINE#         127
+  C:0365H         LINE#         128
+  C:036BH         LINE#         129
+  C:036EH         LINE#         130
+  -------         ENDPROC       DISPCLEAR
+  -------         PROC          _DELAYMS
+  D:0006H         SYMBOL        t
+  -------         DO            
+  D:0004H         SYMBOL        us_ct
+  -------         ENDDO         
+  C:02EFH         LINE#         140
+  C:02EFH         LINE#         141
+  C:02EFH         LINE#         143
+  C:02F8H         LINE#         144
+  C:030CH         LINE#         145
+  -------         ENDPROC       _DELAYMS
+  -------         PROC          L?0046
+  -------         ENDPROC       L?0046
+  -------         PROC          KEYSCAN
+  -------         DO            
+BL51 BANKED LINKER/LOCATER V6.22.2.0                                                  10/24/2023  21:38:33  PAGE 5
+
+
+  D:0007H         SYMBOL        k
+  -------         ENDDO         
+  C:032FH         LINE#         153
+  C:032FH         LINE#         154
+  C:032FH         LINE#         155
+  C:0331H         LINE#         157
+  C:0336H         LINE#         158
+  C:033BH         LINE#         159
+  C:0340H         LINE#         161
+  C:0340H         LINE#         162
+  -------         ENDPROC       KEYSCAN
+  -------         PROC          SYSINIT
+  C:030DH         LINE#         169
+  C:030DH         LINE#         170
+  C:030DH         LINE#         172
+  C:0310H         LINE#         174
+  C:0313H         LINE#         175
+  C:0315H         LINE#         176
+  C:0318H         LINE#         177
+  C:031BH         LINE#         178
+  C:031EH         LINE#         179
+  C:0321H         LINE#         180
+  C:0323H         LINE#         181
+  C:0325H         LINE#         182
+  C:0327H         LINE#         183
+  -------         ENDPROC       SYSINIT
+  -------         PROC          MAIN
+  -------         DO            
+  D:0006H         SYMBOL        k
+  -------         ENDDO         
+  C:01DBH         LINE#         186
+  C:01DBH         LINE#         187
+  C:01DBH         LINE#         190
+  C:01DEH         LINE#         192
+  C:01E5H         LINE#         193
+  C:01EAH         LINE#         194
+  C:01EFH         LINE#         195
+  C:01F4H         LINE#         196
+  C:01F9H         LINE#         197
+  C:01FEH         LINE#         198
+  C:0203H         LINE#         199
+  C:0208H         LINE#         200
+  C:020FH         LINE#         202
+  C:0211H         LINE#         203
+  C:0214H         LINE#         205
+  C:0214H         LINE#         206
+  C:0214H         LINE#         207
+  C:0214H         LINE#         208
+  C:0219H         LINE#         210
+  C:021CH         LINE#         211
+  C:021CH         LINE#         212
+  C:021CH         LINE#         213
+  C:0221H         LINE#         214
+  C:0224H         LINE#         215
+  C:0224H         LINE#         216
+  C:022AH         LINE#         218
+  C:022DH         LINE#         219
+BL51 BANKED LINKER/LOCATER V6.22.2.0                                                  10/24/2023  21:38:33  PAGE 6
+
+
+  C:022DH         LINE#         220
+  C:023AH         LINE#         221
+  C:023AH         LINE#         222
+  C:023DH         LINE#         223
+  C:023DH         LINE#         224
+  C:024AH         LINE#         225
+  C:024AH         LINE#         226
+  C:024DH         LINE#         227
+  C:024DH         LINE#         228
+  C:024FH         LINE#         229
+  C:0251H         LINE#         230
+  C:0253H         LINE#         231
+  C:0255H         LINE#         232
+  C:0257H         LINE#         233
+  C:0257H         LINE#         235
+  C:0257H         LINE#         236
+  C:0257H         LINE#         237
+  -------         ENDPROC       MAIN
+  -------         ENDMOD        HOMEWORK3
+
+  -------         MODULE        ?C?UIDIV
+  C:0259H         PUBLIC        ?C?UIDIV
+  -------         ENDMOD        ?C?UIDIV
+
+Program Size: data=25.1 xdata=0 code=879
+LINK/LOCATE RUN COMPLETE.  0 WARNING(S),  0 ERROR(S)

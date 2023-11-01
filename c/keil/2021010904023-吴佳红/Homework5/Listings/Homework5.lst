@@ -1,0 +1,607 @@
+C51 COMPILER V9.59.0.0   HOMEWORK5                                                         10/24/2023 21:44:00 PAGE 1   
+
+
+C51 COMPILER V9.59.0.0, COMPILATION OF MODULE HOMEWORK5
+OBJECT MODULE PLACED IN .\Objects\Homework5.obj
+COMPILER INVOKED BY: E:\app\C51\BIN\C51.EXE Homework5.c OPTIMIZE(8,SPEED) BROWSE DEBUG OBJECTEXTEND PRINT(.\Listings\Hom
+                    -ework5.lst) TABS(2) OBJECT(.\Objects\Homework5.obj)
+
+line level    source
+
+   1          /*
+   2            功能：STC89C52 + AD&DA 模块实验。
+   3            1、利用软件模拟I2C总线时序驱动ADC/DAC
+   4            2、利用四通道分时ADC和DAC输出
+   5            程序说明：在数码管上显示通道1和通道3的采样数值，同时输出DAC结果
+   6            注意事项：关于ADC（PCF8591）函数的转换通道如何理解？见程序中注释和。
+   7            编制：电子科技大学实验中心2022年6月
+   8          */
+   9          #include<reg52.h>    //包含单片机寄存器的头文件
+  10          
+  11          //-----------模拟I2C总线的必备定义开始---------------
+  12          //定义I2C总线时钟的延时值，要根据实际情况修改，取值1～255
+  13          //SCL信号周期约为(I2C_DELAY_VALUE*4+15)个机器周期
+  14          #define I2C_DELAY_VALUE   10
+  15          
+  16          //定义I2C总线停止后在下一次开始之前的等待时间，取值1～65535
+  17          //等待时间约为(I2C_STOP_WAIT_VALUE*8)个机器周期
+  18          //对于多数器件取值为1即可；但对于某些器件来说，较长的延时是必须的
+  19          #define I2C_STOP_WAIT_VALUE 1
+  20          
+  21          //模拟I2C总线的引脚定义
+  22          sbit I2C_SCL = P2^1;    //I2C  时钟
+  23          sbit I2C_SDA = P2^0;    //I2C  数据
+  24          sbit RST_DS = P2^4;     //加上后可以关掉DS1302时钟芯片输出
+  25          
+  26          sbit PWM_IN1 = P1^4;  // 高电平1：左电机后退（反转）
+  27          sbit PWM_IN2 = P1^5;  // 高电平1：左电机前进（正转）
+  28          
+  29          sbit PWM_IN3 = P1^6;  // 高电平1：右电机前进（正转）  
+  30          sbit PWM_IN4 = P1^7;  // 高电平1：右电机后退（反转）
+  31          
+  32          sbit PWM_EN1 = P1^2;  // 高电平1：使能左电机 
+  33          sbit PWM_EN2 = P1^3;  // 高电平1：使能右电机
+  34          
+  35          sbit KEY1 = P3^4;   //定义按键K1，左'+'按键（控制左电机加速），对应核心板上K1
+  36          sbit KEY2 = P3^5;   //定义按键K2，左'-'按键（控制左电机减速），对应核心板上K2
+  37          sbit KEY3 = P3^6;   //定义按键K3，右'+'按键（控制左电机加速），对应核心板上K3
+  38          sbit KEY4 = P3^7;   //定义按键K4，右'+'按键（控制左电机减速），对应核心板上K4
+  39          
+  40          //定义PCF8591 地址
+  41          #define  AddWr 0x90
+  42          //-----------模拟I2C总线的必备定义结束---------------
+  43          
+  44          //定义PWM最大级数，也就是调节直流电机的速度等级
+  45          #define SPEED_MAX   20
+  46          
+  47          //定义PWM级数，分为0～SPEED_MAX-1级
+  48          unsigned char Speed_L = 0;    //左电机转速调节（调节PWM的一个周期SPEED_MAX*1ms时间内，左电机正转时间：Speed_
+             -L*1ms）
+  49          unsigned char Speed_R = 0;    //右电机转速调节（调节PWM的一个周期SPEED_MAX*1ms时间内，右电机正转时间：Speed_
+             -R*1ms）
+  50          unsigned char Speed_L_R = 0;    //左电机转速调节（调节PWM的一个周期SPEED_MAX*1ms时间内，左电机正转时间：Spee
+             -d_L*1ms）
+  51          unsigned char Speed_R_R = 0;    //右电机转速调节（调节PWM的一个周期SPEED_MAX*1ms时间内，右电机正转时间：Spee
+C51 COMPILER V9.59.0.0   HOMEWORK5                                                         10/24/2023 21:44:00 PAGE 2   
+
+             -d_R*1ms）
+  52          
+  53          //定义显示缓冲区（由定时中断程序自动扫描）
+  54          unsigned char DispBuf[8];
+  55          unsigned int sec = 100;   //10ms计数
+  56          bit timer_start_flag = 0; //定义标志位，控制定时中断跑表的功能是否工作
+  57          
+  58          //智能小车数码管显示电路管脚定义
+  59          sbit SS = P2^6;    //数码管段选信号
+  60          sbit CS = P2^7;    //数码管位选信号
+  61          
+  62          code unsigned char Tab[] =
+  63            {//定义0123456789AbCdEF的数码管字型数据，其他显示字符需自行计算，如‘-’的字形数据为0x40
+  64              0x3F,0x06,0x5B,0x4F,0x66,0x6D,0x7D,0x07,
+  65              0x7F,0x6F,0x77,0x7C,0x39,0x5E,0x79,0x71
+  66            };
+  67            
+  68          //定义延时变量，用于宏I2C_Delay()
+  69          
+  70          /*
+  71          函数：I2C_Delay()
+  72          功能：延时，模拟I2C总线专用
+  73          */
+  74          void I2C_Delay()
+  75          {
+  76   1        unsigned char I2C_Delay_t;
+  77   1        I2C_Delay_t = (I2C_DELAY_VALUE);
+  78   1        while ( --I2C_Delay_t != 0 );
+  79   1      }
+  80          
+  81          
+  82          /*
+  83          函数：I2C_Init()
+  84          功能：I2C总线初始化，使总线处于空闲状态
+  85          说明：在main()函数的开始处，通常应当要执行一次本函数
+  86          */
+  87          void I2C_Init()
+  88          {
+  89   1        I2C_SCL = 1;
+  90   1        I2C_Delay();
+  91   1        I2C_SDA = 1;
+  92   1        I2C_Delay();
+  93   1      }
+  94          
+  95          
+  96          /*
+  97          函数：I2C_Start()
+  98          功能：产生I2C总线的起始状态
+  99          说明：
+ 100            SCL处于高电平期间，当SDA出现下降沿时启动I2C总线
+ 101            不论SDA和SCL处于什么电平状态，本函数总能正确产生起始状态
+ 102            本函数也可以用来产生重复起始状态
+ 103            本函数执行后，I2C总线处于忙状态
+ 104          */
+ 105          void I2C_Start()
+ 106          {
+ 107   1        I2C_SDA = 1;
+ 108   1        I2C_Delay();
+ 109   1        I2C_SCL = 1;
+ 110   1        I2C_Delay();
+ 111   1        I2C_SDA = 0;
+ 112   1        I2C_Delay();
+C51 COMPILER V9.59.0.0   HOMEWORK5                                                         10/24/2023 21:44:00 PAGE 3   
+
+ 113   1        I2C_SCL = 0;
+ 114   1        I2C_Delay();
+ 115   1      }
+ 116          
+ 117          /***********************************************************
+ 118          函数：I2C_Stop()
+ 119          功能：产生I2C总线的停止状态
+ 120          说明：
+ 121            SCL处于高电平期间，当SDA出现上升沿时停止I2C总线
+ 122            不论SDA和SCL处于什么电平状态，本函数总能正确产生停止状态
+ 123            本函数执行后，I2C总线处于空闲状态
+ 124          ***********************************************************/
+ 125          void I2C_Stop()
+ 126          {
+ 127   1        unsigned int t = I2C_STOP_WAIT_VALUE;
+ 128   1        I2C_SDA = 0;
+ 129   1        I2C_Delay();
+ 130   1        I2C_SCL = 1;
+ 131   1        I2C_Delay();
+ 132   1        I2C_SDA = 1;
+ 133   1        I2C_Delay();
+ 134   1        while ( --t != 0 );   //在下一次产生Start之前，要加一定的延时
+ 135   1      }
+ 136          
+ 137          /*
+ 138          函数：I2C_Write()
+ 139          功能：向I2C总线写1个字节的数据
+ 140          参数：
+ 141            dat：要写到总线上的数据
+ 142          */
+ 143          void I2C_Write(unsigned char dat)
+ 144          {
+ 145   1        unsigned char t = 8;
+ 146   1        do
+ 147   1        {
+ 148   2          I2C_SDA = (bit)(dat & 0x80);
+ 149   2          dat <<= 1;
+ 150   2          I2C_SCL = 1;
+ 151   2          I2C_Delay();
+ 152   2          I2C_SCL = 0;
+ 153   2          I2C_Delay();
+ 154   2        } while ( --t != 0 );
+ 155   1      }
+ 156          
+ 157          
+ 158          /*
+ 159          函数：I2C_Read()
+ 160          功能：从从机读取1个字节的数据
+ 161          返回：读取的一个字节数据
+ 162          */
+ 163          unsigned char I2C_Read()
+ 164          {
+ 165   1        unsigned char dat;
+ 166   1        unsigned char t = 8;
+ 167   1        I2C_SDA = 1;  //在读取数据之前，要把SDA拉高
+ 168   1        do
+ 169   1        {
+ 170   2          I2C_SCL = 1;
+ 171   2          I2C_Delay();
+ 172   2          dat <<= 1;
+ 173   2          if ( I2C_SDA ) dat |= 0x01;
+ 174   2          I2C_SCL = 0;
+C51 COMPILER V9.59.0.0   HOMEWORK5                                                         10/24/2023 21:44:00 PAGE 4   
+
+ 175   2          I2C_Delay();
+ 176   2        } while ( --t != 0 );
+ 177   1        return dat;
+ 178   1      }
+ 179          
+ 180          
+ 181          /*
+ 182          函数：I2C_GetAck()
+ 183          功能：读取从机应答位
+ 184          返回：
+ 185            0：从机应答
+ 186            1：从机非应答
+ 187          说明：
+ 188            从机在收到每个字节的数据后，要产生应答位
+ 189            从机在收到最后1个字节的数据后，一般要产生非应答位
+ 190          */
+ 191          bit I2C_GetAck()
+ 192          {
+ 193   1        bit ack;
+ 194   1        I2C_SDA = 1;
+ 195   1        I2C_Delay();
+ 196   1        I2C_SCL = 1;
+ 197   1        I2C_Delay();
+ 198   1        ack = I2C_SDA;
+ 199   1        I2C_SCL = 0;
+ 200   1        I2C_Delay();
+ 201   1        return ack;
+ 202   1      }
+ 203          
+ 204          
+ 205          /*
+ 206          函数：I2C_PutAck()
+ 207          功能：主机产生应答位或非应答位
+ 208          参数：
+ 209            ack=0：主机产生应答位
+ 210            ack=1：主机产生非应答位
+ 211          说明：
+ 212            主机在接收完每一个字节的数据后，都应当产生应答位
+ 213            主机在接收完最后一个字节的数据后，应当产生非应答位
+ 214          */
+ 215          void I2C_PutAck(bit ack)
+ 216          {
+ 217   1        I2C_SDA = ack;
+ 218   1        I2C_Delay();
+ 219   1        I2C_SCL = 1;
+ 220   1        I2C_Delay();
+ 221   1        I2C_SCL = 0;
+ 222   1        I2C_Delay();
+ 223   1      }
+ 224          
+ 225          /************************************************************
+ 226          * 函数名        : Pcf8591_DaConversion
+ 227          * 函数功能      : PCF8591的输出端输出模拟量
+ 228          * 输入        : addr（器件地址），channel（转换通道），value（转换的数值）
+ 229          * 输出        : 无
+ 230          ******************* *****************************************/
+ 231          bit Pcf8591_DaConversion(unsigned char addr,unsigned char channel,  unsigned char Val)
+ 232          {
+ 233   1        I2C_Start();              //启动总线
+ 234   1        I2C_Write(addr);            //发送器件地址
+ 235   1        if ( I2C_GetAck() )
+ 236   1        {
+C51 COMPILER V9.59.0.0   HOMEWORK5                                                         10/24/2023 21:44:00 PAGE 5   
+
+ 237   2          I2C_Stop();
+ 238   2          return 1;
+ 239   2        }
+ 240   1         I2C_Write(0x40|channel);              //发送控制字节
+ 241   1        if ( I2C_GetAck() )
+ 242   1        {
+ 243   2          I2C_Stop();
+ 244   2          return 1;
+ 245   2        }
+ 246   1        I2C_Write(Val);            //发送DAC的数值  
+ 247   1        if ( I2C_GetAck() )
+ 248   1        {
+ 249   2          I2C_Stop();
+ 250   2          return 1;
+ 251   2        }
+ 252   1        I2C_Stop();               //结束总线
+ 253   1        return 0;
+ 254   1      }
+ 255          
+ 256          /************************************************************
+ 257          * 函数名      : Pcf8591_SendByte
+ 258          * 函数功能    : 写入一个控制命令
+ 259          * 输入      : addr（器件地址），channel（转换通道）
+ 260          * 输出      : 无
+ 261          ************************************************************/
+ 262          bit PCF8591_SendByte(unsigned char addr,unsigned char channel)
+ 263          {
+ 264   1        I2C_Start();              //启动总线
+ 265   1        I2C_Write(addr);            //发送器件地址
+ 266   1        if ( I2C_GetAck() )
+ 267   1        {
+ 268   2          I2C_Stop();
+ 269   2          return 1;
+ 270   2        }
+ 271   1        I2C_Write(0x40|channel);              //发送控制字节
+ 272   1        if ( I2C_GetAck() )
+ 273   1        {
+ 274   2          I2C_Stop();
+ 275   2          return 1;
+ 276   2        }
+ 277   1        I2C_Stop();               //结束总线
+ 278   1        return 0;
+ 279   1      }
+ 280          
+ 281          /************************************************************
+ 282          * 函数名        : PCF8591_RcvByte
+ 283          * 函数功能    : 读取一个转换值
+ 284          * 输入          :
+ 285          * 输出          : dat
+ 286          ************************************************************/
+ 287          unsigned char PCF8591_RcvByte(unsigned char addr)
+ 288          {  
+ 289   1        unsigned char dat;
+ 290   1      
+ 291   1        I2C_Start();          //启动总线
+ 292   1        I2C_Write(addr+1);      //发送器件地址
+ 293   1        if ( I2C_GetAck() )
+ 294   1        {
+ 295   2          I2C_Stop();
+ 296   2          return 1;
+ 297   2        }
+ 298   1        dat=I2C_Read();         //读取数据0
+C51 COMPILER V9.59.0.0   HOMEWORK5                                                         10/24/2023 21:44:00 PAGE 6   
+
+ 299   1      
+ 300   1        I2C_PutAck(1);           //发送非应答信号
+ 301   1        I2C_Stop();           //结束总线
+ 302   1        return(dat);
+ 303   1      }
+ 304          
+ 305          /*
+ 306          函数：T1INTSVC()
+ 307          功能：定时器T1的中断服务函数
+ 308          */
+ 309          void T1INTSVC() interrupt 3 //定时器1的中断号为：3
+ 310          {
+ 311   1        code unsigned char com[] = {0x80,0x40,0x20,0x10,0x08,0x04,0x02,0x01}; //显示位的端口控制字节
+ 312   1        static unsigned char n = 0;           //n: 扫描显示位计数,0-7
+ 313   1        static unsigned int counter_1ms = 0;  //1ms计数 
+ 314   1        static unsigned char t = 0;
+ 315   1      
+ 316   1      //================数码管定时扫描驱动显示=============== 
+ 317   1        TR1 = 0;
+ 318   1        TH1 = 0xFC;
+ 319   1        TL1 = 0x66;           //可以将FC66换成0000，降低扫描速度，观察和理解动态扫描
+ 320   1        TR1 = 1;
+ 321   1        P0 = 0xFF;    //消隐
+ 322   1        CS = 1;
+ 323   1        CS = 0;
+ 324   1        P0 = DispBuf[n];  //更新扫描显示数据
+ 325   1        SS = 1;
+ 326   1        SS = 0;
+ 327   1        P0 = ~com[n]; //重新显示
+ 328   1        CS = 1;
+ 329   1        CS = 0;
+ 330   1        n++;            //指向下一位扫描显示
+ 331   1        n &= 0x07;
+ 332   1      //====================================================
+ 333   1        if(timer_start_flag)
+ 334   1        {
+ 335   2          counter_1ms ++; //1ms加1
+ 336   2          if(counter_1ms == 100)
+ 337   2          {
+ 338   3            counter_1ms = 0;      //0.1s到
+ 339   3            sec --;       //0.1秒加1
+ 340   3                
+ 341   3          }
+ 342   2        }
+ 343   1        
+ 344   1        t++;
+ 345   1        if ( t >= SPEED_MAX ) 
+ 346   1          t = 0;        //PWM波的周期为：SPEED_MAX*1ms = 20ms
+ 347   1      
+ 348   1        if ( t < Speed_L )    //PWM波高电平时间：(Speed_L)*1ms
+ 349   1        {
+ 350   2          PWM_IN2 = 1;    //左电机的正转
+ 351   2        }
+ 352   1        else          //PWM波低电平时间：（SPEED_MAX-Speed_L）*1ms
+ 353   1        {
+ 354   2          PWM_IN2 = 0;    //左电机的停转
+ 355   2        }
+ 356   1        
+ 357   1        if ( t < Speed_R )    //PWM波高电平时间：Speed_R*1ms
+ 358   1        {
+ 359   2          PWM_IN3 = 1;  //右电机的正转    
+ 360   2        }
+C51 COMPILER V9.59.0.0   HOMEWORK5                                                         10/24/2023 21:44:00 PAGE 7   
+
+ 361   1        else          //PWM波低电平时间：（SPEED_MAX-Speed_R）*1ms
+ 362   1        {
+ 363   2          PWM_IN3 = 0;  //右电机的停转  
+ 364   2        }
+ 365   1        
+ 366   1        if ( t < Speed_L_R )    //PWM波高电平时间：Speed_R*1ms
+ 367   1        {
+ 368   2          PWM_IN1 = 1;    //左电机的反转    
+ 369   2        }
+ 370   1        else          //PWM波低电平时间：（SPEED_MAX-Speed_R）*1ms
+ 371   1        {
+ 372   2          PWM_IN1 = 0;    //左电机的停转  
+ 373   2        }
+ 374   1        
+ 375   1        if ( t < Speed_R_R )    //PWM波高电平时间：Speed_R*1ms
+ 376   1        {
+ 377   2          PWM_IN4 = 1;    //右电机的反转    
+ 378   2        }
+ 379   1        else          //PWM波低电平时间：（SPEED_MAX-Speed_R）*1ms
+ 380   1        {
+ 381   2          PWM_IN4 = 0;    //右电机的停转  
+ 382   2        }
+ 383   1      }
+ 384          /*
+ 385          函数：DispClear()
+ 386          功能：清除数码管的所有显示
+ 387          */
+ 388          void DispClear()
+ 389          {
+ 390   1        unsigned char i;
+ 391   1        for ( i=0; i<8; i++ )
+ 392   1        {
+ 393   2          DispBuf[i] = 0x00;  //i值代表数码管的位数，可以在后面的程序观察是左起还是右起，0x00可以关闭数码管显示
+ 394   2        }
+ 395   1      }
+ 396          /*
+ 397          函数：SysInit()
+ 398          功能：系统初始化
+ 399          */
+ 400          void SysInit()
+ 401          {
+ 402   1      
+ 403   1        DispClear();  //初始为全灭
+ 404   1      
+ 405   1        TMOD = 0x11;  //设置定时器T0为16位定时器，定时器T1为16位定时器
+ 406   1        EA = 0;
+ 407   1        TH1 = 0xFC;   //设置定时器1的初值: 0xFC66，对应定时时间1ms
+ 408   1        TL1 = 0x66;
+ 409   1        ET1 = 1;    //使能定时器T1中断
+ 410   1        EA = 1;     //使能总中断
+ 411   1        TR1 = 1;    //启动定时器T1
+ 412   1      }
+ 413          void Display(unsigned char dat1,unsigned char dat2)
+ 414          
+ 415          {
+ 416   1      
+ 417   1        DispBuf[7] = Tab[dat1 / 100];       //在8位数码管上显示“12345678”字样
+ 418   1        DispBuf[6] = Tab[dat1 /10 % 10]| 0x80;
+ 419   1        DispBuf[5] = Tab[dat1 % 10];
+ 420   1      
+ 421   1        DispBuf[2] = Tab[dat2 / 100];
+ 422   1        DispBuf[1] = Tab[dat2 /10 % 10];
+C51 COMPILER V9.59.0.0   HOMEWORK5                                                         10/24/2023 21:44:00 PAGE 8   
+
+ 423   1        DispBuf[0] = Tab[dat2 % 10];
+ 424   1      }
+ 425          /*
+ 426          函数：Delayms()
+ 427          功能：延时
+ 428          说明：
+ 429            晶振频率为11.0592MHz
+ 430            延时长度 = 1ms * t
+ 431          */
+ 432          void Delayms(unsigned int t)
+ 433          {
+ 434   1        unsigned int us_ct;
+ 435   1        for (;t > 0;t --)   //执行代码消耗CPU时间
+ 436   1          for (us_ct = 113;us_ct > 0;us_ct --); 
+ 437   1      }
+ 438          /*------------------------------------------------
+ 439                              主函数
+ 440          ------------------------------------------------*/
+ 441          void main()
+ 442          {  
+ 443   1        unsigned char light=0,voltage;//定义中间变量
+ 444   1        unsigned char chl2,chl4;//定义中间变量
+ 445   1        unsigned char AD_CHANNEL = 0;
+ 446   1        RST_DS = 0;                     //    关时钟DS1302
+ 447   1        
+ 448   1        Speed_L = 0;    
+ 449   1        Speed_R = 0;
+ 450   1        Speed_L_R = 0;    
+ 451   1        Speed_R_R = 0;
+ 452   1        
+ 453   1        PWM_EN1 = 0; 
+ 454   1        PWM_EN2 = 0;  
+ 455   1        
+ 456   1        
+ 457   1        SysInit();
+ 458   1        I2C_Init();
+ 459   1        //开机显示12345678，用于数码管显示检测
+ 460   1        DispBuf[7] = Tab[1];      //在8位数码管上显示“12345678”字样
+ 461   1        DispBuf[6] = Tab[2];
+ 462   1        DispBuf[5] = Tab[3];
+ 463   1        DispBuf[4] = Tab[4];
+ 464   1        DispBuf[3] = Tab[5];
+ 465   1        DispBuf[2] = Tab[6];
+ 466   1        DispBuf[1] = Tab[7];
+ 467   1        DispBuf[0] = Tab[8];
+ 468   1        Delayms(2000);          //保留2s
+ 469   1        DispClear();        //清除显示（数码管上的显示内容全部熄灭  
+ 470   1        while(1)
+ 471   1        {
+ 472   2      
+ 473   2        /********以下AD-DA处理*************/  
+ 474   2        /*关于ADC（PCF8591）函数的理解问题：
+ 475   2          A/D转换周期总是在发送一个有效的读模式地址到PCF8591设备后开始。
+ 476   2          A/D转换周期在应答时钟脉冲的后缘触发，所以每次ADC读取的数据总是上一次转换的结果。
+ 477   2          多通道转换读取时，函数PCF8591_SendByte(AddWr,N)中的N指向需要下一次转换的通道。
+ 478   2          而紧接着的PCF8591_RcvByte(AddWr);读取的不是它上一句指示的通道，而是前一次的。
+ 479   2          假如不是多个通道分时转换，只考虑一个通道，那么N就只是需要转换的通道号了。
+ 480   2        */
+ 481   2          switch(AD_CHANNEL)
+ 482   2          {
+ 483   3            case 0: 
+ 484   3              PCF8591_SendByte(AddWr,1);
+C51 COMPILER V9.59.0.0   HOMEWORK5                                                         10/24/2023 21:44:00 PAGE 9   
+
+ 485   3              light = PCF8591_RcvByte(AddWr);  //ADC0 模数转换1  J8上可接任意电阻元件
+ 486   3            break;  
+ 487   3            
+ 488   3            case 1: 
+ 489   3              PCF8591_SendByte(AddWr,2);
+ 490   3              chl2 =PCF8591_RcvByte(AddWr);  //ADC1  模数转换2
+ 491   3            break;  
+ 492   3            
+ 493   3            case 2: 
+ 494   3              PCF8591_SendByte(AddWr,3);
+ 495   3              voltage =PCF8591_RcvByte(AddWr);  //ADC2  模数转换3   可调电阻SW1
+ 496   3            break;  
+ 497   3            
+ 498   3            case 3: 
+ 499   3              PCF8591_SendByte(AddWr,0);
+ 500   3              chl4 =PCF8591_RcvByte(AddWr);  //ADC3   模数转换4  可调电阻SW2
+ 501   3            break;
+ 502   3            
+ 503   3            case 4: 
+ 504   3              Pcf8591_DaConversion(AddWr,0, voltage); //DAC   数模转换
+ 505   3            break;      
+ 506   3          }   
+ 507   2          
+ 508   2          if(++AD_CHANNEL > 4) AD_CHANNEL = 0;
+ 509   2          Display(sec,light);
+ 510   2          Delayms(50);
+ 511   2          if(light>200) timer_start_flag = 1;
+ 512   2          if(sec<100)
+ 513   2          {
+ 514   3            PWM_EN1 = 1; 
+ 515   3            PWM_EN2 = 1;  
+ 516   3            if(sec>80)
+ 517   3            {
+ 518   4              Speed_L = 18;   
+ 519   4              Speed_R = 18;
+ 520   4              Speed_L_R = 0;    
+ 521   4              Speed_R_R = 0;
+ 522   4            }
+ 523   3            else if(sec>60)
+ 524   3            {
+ 525   4              Speed_L = 11;   
+ 526   4              Speed_R = 11;
+ 527   4              Speed_L_R = 0;    
+ 528   4              Speed_R_R = 0;
+ 529   4            }
+ 530   3            else if(sec>40)
+ 531   3            {
+ 532   4              Speed_L = 4;    
+ 533   4              Speed_R = 4;
+ 534   4              Speed_L_R = 0;    
+ 535   4              Speed_R_R = 0;
+ 536   4            }
+ 537   3            else if(sec>20)
+ 538   3            {
+ 539   4              Speed_L = 0;    
+ 540   4              Speed_R = 0;
+ 541   4              Speed_L_R = 0;    
+ 542   4              Speed_R_R = 0;
+ 543   4            }
+ 544   3            else if(sec>0)
+ 545   3            {
+ 546   4              Speed_L = 0;    
+C51 COMPILER V9.59.0.0   HOMEWORK5                                                         10/24/2023 21:44:00 PAGE 10  
+
+ 547   4              Speed_R = 0;
+ 548   4              Speed_L_R = 6;    
+ 549   4              Speed_R_R = 6;
+ 550   4            }
+ 551   3            else
+ 552   3            {
+ 553   4              timer_start_flag = 0;
+ 554   4              Speed_L = 0;    
+ 555   4              Speed_R = 0;
+ 556   4              Speed_L_R = 0;    
+ 557   4              Speed_R_R = 0;
+ 558   4            }
+ 559   3          }
+ 560   2         }
+ 561   1      }
+
+
+MODULE INFORMATION:   STATIC OVERLAYABLE
+   CODE SIZE        =    920    ----
+   CONSTANT SIZE    =     24    ----
+   XDATA SIZE       =   ----    ----
+   PDATA SIZE       =   ----    ----
+   DATA SIZE        =     18       3
+   IDATA SIZE       =   ----    ----
+   BIT SIZE         =      1       2
+END OF MODULE INFORMATION.
+
+
+C51 COMPILATION COMPLETE.  0 WARNING(S),  0 ERROR(S)
