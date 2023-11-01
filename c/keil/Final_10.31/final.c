@@ -99,7 +99,7 @@ bit I2C_GetAck();
 void I2C_PutAck(bit ack);
 bit Pcf8591_DaConversion(unsigned char addr,unsigned char channel,  unsigned char Val);
 unsigned char PCF8591_RcvByte(unsigned char addr);
-void PCF8591_SendByte(unsigned char addr,unsigned char dat);
+bit PCF8591_SendByte(unsigned char addr,unsigned char channel);
 
 void PWM();
 
@@ -566,6 +566,9 @@ void  StartModule()
 unsigned int  Timer_Count()		
 {
 	static unsigned	int a[5]={0};
+	unsigned	int max;
+	unsigned	int min;
+	unsigned	int i;
 	TR0 = 1;		  //开启计数
 	EX0 = 1;			//开启外部中断
 	while(!Echo_Over);
@@ -581,8 +584,8 @@ unsigned int  Timer_Count()
 
 
     //找出数组中的最大值
-   int max = a[0];
-    for(int i=0;i<5;i++)
+   max = a[0];
+    for(i=0;i<5;i++)
     {
         if(a[i]>max)
         {
@@ -590,8 +593,8 @@ unsigned int  Timer_Count()
         }
     }
     //找出数组中的最小值
-    int min = a[0];
-    for(int i=0;i<5;i++)
+    min = a[0];
+    for(i=0;i<5;i++)
     {
         if(a[i]<min)
         {
@@ -800,31 +803,6 @@ bit PCF8591_SendByte(unsigned char addr,unsigned char channel)
   return 0;
 }
 
-/************************************************************
-* 函数名       	: PCF8591_RcvByte
-* 函数功能   	: 读取一个转换值
-* 输入          :
-* 输出          : dat
-************************************************************/
-unsigned char PCF8591_RcvByte(unsigned char addr)
-{  
-  unsigned char dat;
-
-  I2C_Start();          //启动总线
-  I2C_Write(addr+1);      //发送器件地址
-	if ( I2C_GetAck() )
-	{
-		I2C_Stop();
-		return 1;
-	}
-	dat=I2C_Read();         //读取数据0
-
-  I2C_PutAck(1);           //发送非应答信号
-  I2C_Stop();           //结束总线
-  return(dat);
-}
-
-	
 
 
 
